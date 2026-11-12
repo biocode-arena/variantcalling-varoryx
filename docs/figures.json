@@ -1,0 +1,27 @@
+{
+  "flow_has_accent_key": true,
+  "flow_stage_count": 13,
+  "flow_stage_titles": [
+    "Select and tile reads",
+    "Propose SNVs and indels",
+    "Build candidate haplotypes",
+    "Set gap penalties",
+    "Limit read segments",
+    "Realign reads to haplotypes",
+    "Call window genotypes",
+    "Score base observations",
+    "Call site genotypes",
+    "Flag strand bias",
+    "Flag clustered calls",
+    "Apply the confidence cutoff",
+    "Merge sites and write calls"
+  ],
+  "tool": "VarOryx",
+  "category": "variantcalling",
+  "ontology_task": "variantcalling",
+  "feed_date": "2026-11-11",
+  "ontology_row_count": 28,
+  "tool_method_count": 12,
+  "ontology_outside_count": 1,
+  "ontology_alt": "VarOryx ranks 3 of 16 in variantcalling (Combined 89.1, SOTA baseline 81.4). It uses 12 ontology methods; 1 is outside the reference library (1 published in field)."
+}

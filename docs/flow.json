@@ -1,0 +1,825 @@
+{
+  "schema_version": "toolrepo-flow/1",
+  "tool": "VarOryx",
+  "category": "variantcalling",
+  "source": {
+    "files": [
+      "bgzf.py",
+      "build.sh",
+      "run.sh",
+      "src/vo.cpp"
+    ]
+  },
+  "author": {
+    "model": "gpt-6-astra",
+    "date": "2026-11-12"
+  },
+  "inputs": [
+    {
+      "id": "alignments",
+      "label": "Aligned reads",
+      "format": "BAM",
+      "read": true
+    },
+    {
+      "id": "reference",
+      "label": "Reference",
+      "format": "FASTA",
+      "read": true
+    }
+  ],
+  "outputs": [
+    {
+      "id": "variants",
+      "label": "Variant calls",
+      "format": "VCF 4.2, one diploid sample"
+    }
+  ],
+  "stages": [
+    {
+      "id": "select",
+      "title": "Select and tile reads",
+      "detail": "Inflate BAM; load chr20 and header platform; reject flags 0x704 and form 100 kb tiles.",
+      "methods": [
+        "read_and_base_quality/read_selection/alignment_quality_filters"
+      ],
+      "condition": null,
+      "drops": "Flagged or off-target alignments",
+      "reads": [
+        "alignments",
+        "reference"
+      ],
+      "evidence": [
+        {
+          "file": "run.sh",
+          "lines": [
+            33,
+            33
+          ],
+          "snippet": "python3 -I \"$DIR/bgzf.py\" \"$BAM\" \"$DT\" | \"$DIR/bin/varoryx\" \"$REF\" \"$OUT\" \"$THREADS\""
+        },
+        {
+          "file": "bgzf.py",
+          "lines": [
+            53,
+            55
+          ],
+          "snippet": "return b\"\".join(zlib.decompress(mv[a:b], -15) for a, b in group)"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            95,
+            100
+          ],
+          "snippet": "FILE *f = fopen(path, \"rb\");"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            124,
+            129
+          ],
+          "snippet": "in = (nm == want);"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            1472,
+            1492
+          ],
+          "snippet": "found = ln.substr(pl + 3, e == std::string::npos ? std::string::npos : e - pl - 3);"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            1612,
+            1617
+          ],
+          "snippet": "(flag & 0x704) || lseq_ <= 0 || lseq_ > 2000000;"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            1620,
+            1626
+          ],
+          "snippet": "cur->tend = std::min((int32_t)REF.size(), cur->tstart + CFG.span);"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            81,
+            82
+          ],
+          "snippet": "int span = 100000;"
+        }
+      ]
+    },
+    {
+      "id": "candidates",
+      "title": "Propose SNVs and indels",
+      "detail": "Depth ≥2; SNV/indel fractions ≥10/6 % (Illumina), 12/12 % (HiFi), 15/30 % (ONT); alt count ≥1/2/1.",
+      "methods": [
+        "candidate_discovery/pileup_thresholds/allele_count_and_fraction_threshold"
+      ],
+      "condition": null,
+      "drops": "Indels below support cutoffs",
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            624,
+            626
+          ],
+          "snippet": "if (qp[qi + k] >= CFG.min_bq) {"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            636,
+            641
+          ],
+          "snippet": "if (p >= 1 && p < N && L <= 200 && ind.size() < 400000) {"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            649,
+            654
+          ],
+          "snippet": "if (p >= 1 && p < N && L <= 400 && ind.size() < 400000) {"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            680,
+            689
+          ],
+          "snippet": "if ((double)c < CFG.snv_frac * dpt) continue;"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            704,
+            710
+          ],
+          "snippet": "if ((double)sup < need * dpt) continue;"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            50,
+            53
+          ],
+          "snippet": "double snv_frac = 0.10;"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            326,
+            326
+          ],
+          "snippet": "CFG.snv_frac = 0.12; CFG.ind_frac = 0.12; CFG.min_alt = 2;"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            334,
+            334
+          ],
+          "snippet": "CFG.snv_frac = 0.15; CFG.ind_frac = 0.30; CFG.min_alt = 1;"
+        }
+      ]
+    },
+    {
+      "id": "haplotypes",
+      "title": "Build candidate haplotypes",
+      "detail": "Use indel windows with 45/30 bp short/long-read flanks; combine ≤6 compatible events into ≤64 haplotypes.",
+      "methods": [],
+      "condition": "If indels",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            730,
+            757
+          ],
+          "snippet": "int32_t s = e.pos - 1 - std::max(6, len);"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            768,
+            775
+          ],
+          "snippet": "call_window(w.first, w.second, evs, out, b.tstart, b.tend);"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            1061,
+            1077
+          ],
+          "snippet": "if ((int)keep.size() >= CFG.max_events) break;"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            1117,
+            1127
+          ],
+          "snippet": "keep.swap(uniq);"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            1141,
+            1156
+          ],
+          "snippet": "if (!(xe < ys || ye < xs)) ok = false;"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            1170,
+            1174
+          ],
+          "snippet": "if (haps.size() >= 64) break;"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            60,
+            62
+          ],
+          "snippet": "int max_events = 6;"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            329,
+            329
+          ],
+          "snippet": "CFG.flank = 30; CFG.max_win_reads = 70;"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            337,
+            337
+          ],
+          "snippet": "CFG.flank = 30; CFG.max_win_reads = 70;"
+        }
+      ]
+    },
+    {
+      "id": "gaps",
+      "title": "Set gap penalties",
+      "detail": "Count 1–4 bp repeats, up to 14 copies; reduce affine gap penalties.",
+      "methods": [
+        "read_likelihood/indel_error_model/repeat_context_indel_error_model"
+      ],
+      "condition": "If windows",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            1183,
+            1197
+          ],
+          "snippet": "while (k - u >= 0 && memcmp(rs + k - u, rs + k, u) == 0 && copies < 14) {"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            1212,
+            1218
+          ],
+          "snippet": "double go = CFG.gap_open - CFG.gap_slope * (rep - 1);"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            1215,
+            1218
+          ],
+          "snippet": "double ge = CFG.gap_ext - CFG.gex_slope * (rep - 1);"
+        }
+      ]
+    },
+    {
+      "id": "segments",
+      "title": "Limit read segments",
+      "detail": "Keep first 120 short-read or 70 long-read segments of 4–4,000 bp.",
+      "methods": [
+        "read_and_base_quality/read_selection/coverage_downsampling"
+      ],
+      "condition": "If indels",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            1238,
+            1242
+          ],
+          "snippet": "} else if (r.end <= ws || r.pos >= we) {"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            1269,
+            1286
+          ],
+          "snippet": "if (len < 4 || len > 4000) continue;"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            1282,
+            1286
+          ],
+          "snippet": "if ((int)segs.size() >= CFG.max_win_reads) break;"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            61,
+            61
+          ],
+          "snippet": "int max_win_reads = 120;"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            329,
+            329
+          ],
+          "snippet": "CFG.flank = 30; CFG.max_win_reads = 70;"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            337,
+            337
+          ],
+          "snippet": "CFG.flank = 30; CFG.max_win_reads = 70;"
+        }
+      ]
+    },
+    {
+      "id": "realign",
+      "title": "Realign reads to haplotypes",
+      "detail": "Use banded affine-gap dynamic programming (band parameter ≤80); leave uncovered haplotype ends free.",
+      "methods": [
+        "local_haplotype_construction/local_realignment/realignment_to_candidate_haplotypes"
+      ],
+      "condition": "If indels",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            1221,
+            1227
+          ],
+          "snippet": "if (bw > 80) bw = 80;"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            1278,
+            1279
+          ],
+          "snippet": "s.fl = (r.pos > hs);"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            1293,
+            1298
+          ],
+          "snippet": "int sc = al.run(segbuf.data() + s.off, segq.data() + s.off, s.len,"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            414,
+            428
+          ],
+          "snippet": "int a = mp[j] > NEG ? mp[j] - gop[j] : NEG;"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            433,
+            444
+          ],
+          "snippet": "if (mp[j] > best) best = mp[j];"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            1303,
+            1312
+          ],
+          "snippet": "L[(size_t)i * H + h] = (float)(bestv + log10(pow(10.0, d) + pmix));"
+        }
+      ]
+    },
+    {
+      "id": "window_genotypes",
+      "title": "Call window genotypes",
+      "detail": "Choose the best diploid pair with event priors; emit events at QUAL ≥3 (≥1 for ONT indels).",
+      "methods": [
+        "genotype_model/bayesian_genotyping/haplotype_genotype_posterior"
+      ],
+      "condition": "If windows",
+      "drops": "Unchosen or low-QUAL events",
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            1321,
+            1342
+          ],
+          "snippet": "s += lse2(L[(size_t)i * H + a], L[(size_t)i * H + c]);"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            1338,
+            1342
+          ],
+          "snippet": "s += CFG.event_prior * npos + CFG.allele_prior * (ne - npos);"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            1363,
+            1390
+          ],
+          "snippet": "double qual = 10.0 * (with - without);"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            1389,
+            1390
+          ],
+          "snippet": "if (qual < (isind ? CFG.min_qual_ind : CFG.min_qual_snv)) continue;"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            338,
+            338
+          ],
+          "snippet": "CFG.min_qual_ind = 1.0; CFG.hom_pen = 0.0;"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            1395,
+            1414
+          ],
+          "snippet": "r.gt = copies == 2 ? \"1/1\" : \"0/1\";"
+        }
+      ]
+    },
+    {
+      "id": "pileup_likelihoods",
+      "title": "Score base observations",
+      "detail": "Use first 400 bases per site; mix Phred errors with mapping/depth noise and weight by mismatch excess.",
+      "methods": [
+        "read_likelihood/quality_score_model/base_quality_error_model"
+      ],
+      "condition": "If outside windows",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            781,
+            786
+          ],
+          "snippet": "if (inwin[i]) continue;"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            820,
+            820
+          ],
+          "snippet": "if ((int)ev[idx].size() < CFG.max_pile) ev[idx].push_back(ob);"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            63,
+            63
+          ],
+          "snippet": "int max_pile = 400;"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            266,
+            274
+          ],
+          "snippet": "double e = pow(10.0, -qq / 10.0);"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            928,
+            952
+          ],
+          "snippet": "p[i] = (1.0 - pmix) * pb + pmix * 0.25;"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            951,
+            952
+          ],
+          "snippet": "for (int j = i; j < na; j++) gl[i][j] += ob.wn * log10(0.5 * (p[i] + p[j]));"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            667,
+            672
+          ],
+          "snippet": "if (excess > 0) wn = pow(0.5, excess / CFG.nm_decay);"
+        }
+      ]
+    },
+    {
+      "id": "site_genotypes",
+      "title": "Call site genotypes",
+      "detail": "Rank diploid genotypes over reference plus ≤2 alternates using priors; compute posterior QUAL and GQ.",
+      "methods": [
+        "genotype_model/bayesian_genotyping/site_genotype_posterior"
+      ],
+      "condition": "If outside windows",
+      "drops": "Homozygous-reference calls",
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            913,
+            925
+          ],
+          "snippet": "for (int k = 0; k < 4 && na < 3; k++) {"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            957,
+            966
+          ],
+          "snippet": "post[i][j] = gl[i][j] + pr;"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            968,
+            973
+          ],
+          "snippet": "if (bi == 0 && bj == 0) return;"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            975,
+            982
+          ],
+          "snippet": "double qual = pref <= 0 ? 999.0 : -10.0 * log10(pref);"
+        }
+      ]
+    },
+    {
+      "id": "strand",
+      "title": "Flag strand bias",
+      "detail": "Apply a two-sided Fisher exact strand test to reference and first-alternate counts; flag Phred scores >25.",
+      "methods": [
+        "variant_filtering/rule_filters/strand_and_position_bias_tests"
+      ],
+      "condition": "If outside windows",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            495,
+            506
+          ],
+          "snippet": "if (px <= pobs * 1.000001) p += px;"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            1035,
+            1045
+          ],
+          "snippet": "double sbp = fisher2x2(af_, ar_, rf_, rr_);"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            1045,
+            1045
+          ],
+          "snippet": "if (CFG.sb_max > 0 && sb > CFG.sb_max) r.filter = \"StrandBias\";"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            73,
+            73
+          ],
+          "snippet": "double sb_max = 25.0;"
+        }
+      ]
+    },
+    {
+      "id": "cluster",
+      "title": "Flag clustered calls",
+      "detail": "Flag calls with ≥5 other candidates within ±30 bp and first-alt fraction <45 %; override strand flags.",
+      "methods": [
+        "variant_filtering/rule_filters/annotation_threshold_filters"
+      ],
+      "condition": "If outside windows",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            1016,
+            1020
+          ],
+          "snippet": "for (int d = -30; d <= 30; d++) {"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            1047,
+            1049
+          ],
+          "snippet": "if (CFG.nc_max > 0 && ncluster >= CFG.nc_max && afv < CFG.nc_af)"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            74,
+            75
+          ],
+          "snippet": "double nc_af = 0.45;"
+        }
+      ]
+    },
+    {
+      "id": "confidence",
+      "title": "Apply the confidence cutoff",
+      "detail": "Keep pileup calls with QUAL ≥3; retain strand and cluster flags on emitted records.",
+      "methods": [
+        "variant_filtering/confidence_threshold/posterior_quality_threshold"
+      ],
+      "condition": "If outside windows",
+      "drops": "Pileup calls with QUAL <3",
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            1053,
+            1055
+          ],
+          "snippet": "if (r.qual < CFG.min_qual_snv) return;"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            64,
+            65
+          ],
+          "snippet": "double min_qual_snv = 3.0;"
+        }
+      ]
+    },
+    {
+      "id": "merge",
+      "title": "Merge sites and write calls",
+      "detail": "Sort within tiles; pad to the longest REF, merge ≤3 ALT alleles per position, and write tiles in order.",
+      "methods": [
+        "representation_and_merging/site_resolution/multiallelic_record_merging"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            837,
+            845
+          ],
+          "snippet": "while (j < out.size() && out[j].pos == out[i].pos) j++;"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            850,
+            863
+          ],
+          "snippet": "std::string a = out[k].alt + cref.substr(out[k].ref.size());"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            870,
+            875
+          ],
+          "snippet": "for (size_t k = 1; k < alts.size() && k < 3; k++) m.alt += \",\" + alts[k];"
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            885,
+            889
+          ],
+          "snippet": "\"%s\\t%d\\t.\\t%s\\t%s\\t%d\\t%s\\t%s\\tGT:GQ:DP:AD\\t%s:%d:%d:%s\\n\","
+        },
+        {
+          "file": "src/vo.cpp",
+          "lines": [
+            1576,
+            1582
+          ],
+          "snippet": "fwrite(b->out.data(), 1, b->out.size(), fo);"
+        }
+      ]
+    }
+  ],
+  "rows": [
+    [
+      "select"
+    ],
+    [
+      "candidates"
+    ],
+    [
+      "haplotypes"
+    ],
+    [
+      "gaps",
+      "segments"
+    ],
+    [
+      "realign"
+    ],
+    [
+      "window_genotypes"
+    ],
+    [
+      "pileup_likelihoods"
+    ],
+    [
+      "site_genotypes"
+    ],
+    [
+      "strand"
+    ],
+    [
+      "cluster"
+    ],
+    [
+      "confidence"
+    ],
+    [
+      "merge"
+    ]
+  ],
+  "loops": [
+    {
+      "first_row": 1,
+      "last_row": 11,
+      "label": "For each 100 kb tile"
+    }
+  ],
+  "bypass": []
+}
