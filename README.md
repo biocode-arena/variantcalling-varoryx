@@ -22,14 +22,12 @@ Rank 3 of 16 in the variantcalling Software Ranking, feed of 2026-11-11.
 
 *Figure 1. How VarOryx works. Steps of the default run in the benchmark, summarised by an LLM from the benchmarked source, each anchored to code lines. Tags name the ontology slot. ◆ step uses a method outside the reference library (figure 2).*
 
-A Python zlib decoder supplies BAM bytes to a C++ caller that processes coordinate-sorted alignments in 100 kb tiles.
-Base counts and CIGAR gaps generate candidates.
-Outside indel windows, SNVs receive diploid likelihoods using base qualities, a mismapping mixture and mismatch-based read weights.
-Within repeat-extended windows, the caller retains up to six events by default, removes equivalent single-event haplotypes and enumerates up to 64 compatible event subsets.
-Banded affine-gap alignment with repeat-dependent penalties scores up to 120 qualifying read segments per window, or 70 for PacBio and ONT, against these haplotypes.
-Likelihoods and event priors select a diploid haplotype pair.
-Strand-biased or low-fraction clustered pileup SNVs retain non-PASS FILTER values.
-The caller merges records sharing a position and writes GT:GQ:DP:AD fields; haplotype and merged calls have missing AD.
+- Generate candidates from base counts and CIGAR gaps in 100 kb tiles
+- Enumerate up to 64 compatible subsets of up to six events by default in repeat-extended windows
+- Score up to 120 read segments per window, or 70 for PacBio and ONT, by banded affine-gap alignment
+- Select a diploid haplotype pair using likelihoods and event priors
+- Keep non-PASS FILTER values for strand-biased or low-fraction clustered pileup SNVs
+- Merge records sharing a position into GT:GQ:DP:AD calls, with missing AD for haplotype and merged calls
 
 ## Design compared with established tools
 
